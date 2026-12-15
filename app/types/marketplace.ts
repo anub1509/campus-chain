@@ -11,6 +11,31 @@ export interface StudentProfile {
   full_name: string;
   email: string;
   hostel_or_area: string;
+  contact_handle?: string;
+  upi_id?: string;
+  upi_qr_url?: string;
+  skills: string[];
+  is_runner: boolean;
+}
+export interface EscrowOrder {
+  id: string;
+  listing_id: string;
+  listing_name: string;
+  buyer_id: string;
+  buyer_name: string;
+  seller_id: string;
+  amount_inr: number;
+  payment_method: string;
+  tx_reference: string;
+  status: "locked" | "released" | "refunded";
+  created_at: string;
+  updated_at: string;
+}
+export interface StudentProfile {
+  id: string;
+  full_name: string;
+  email: string;
+  hostel_or_area: string;
   contact_handle?: string; // <-- add this line
   skills: string[];
   is_runner: boolean;
@@ -58,7 +83,7 @@ export interface MarketplaceItem {
   condition: ItemCondition;
   category: ItemCategory;
   description: string;
-  status: string;
+  status: "available" | "escrow_locked" | "sold";
   created_at?: string;
   image_url?: string;
 }
@@ -102,4 +127,18 @@ export interface UserNotification {
   reference_id: string | null;
   is_read: boolean;
   created_at: string;
+}
+export interface EscrowOrder {
+  id: string;
+  listing_id: string;
+  listing_name: string;
+  buyer_id: string;
+  buyer_name: string;
+  seller_id: string;
+  amount_inr: number;
+  payment_method: string;
+  tx_reference: string;
+  status: "locked" | "released" | "refunded";
+  created_at: string;
+  updated_at: string;
 }
