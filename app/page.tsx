@@ -1,270 +1,61 @@
 "use client";
-import { useState } from "react";
+import { useMemo, useState } from "react";
 import { motion, AnimatePresence } from "framer-motion";
+import { Plus, Search } from "lucide-react";
 
-// Your Components (untouched)
 import Navbar from "./components/Navbar";
+import LandingHero from "./components/LandingHero";
 import StudentVerification from "./components/StudentVerification";
 import CampusServices from "./components/CampusServices";
 import PeraWalletConnect from "./components/PeraWalletConnect";
 import CheckoutModal from "./components/CheckoutModal";
 import UserDashboard from "./components/UserDashboard";
+import CreateListingModal from "./components/CreateListingModal";
+import {
+  INITIAL_ITEMS,
+  type ItemCategory,
+  type MarketplaceItem,
+} from "./types/marketplace";
 
-// ─── Reusable scroll-reveal wrapper ───────────────────────────────────────────
-function Reveal({
-  children,
-  delay = 0,
-  className = "",
-}: {
-  children: React.ReactNode;
-  delay?: number;
-  className?: string;
-}) {
-  return (
-    <motion.div
-      initial={{ opacity: 0, y: 50 }}
-      whileInView={{ opacity: 1, y: 0 }}
-      viewport={{ once: true, margin: "-80px" }}
-      transition={{ duration: 0.7, delay, ease: [0.22, 1, 0.36, 1] }}
-      className={className}
-    >
-      {children}
-    </motion.div>
-  );
-}
+const FILTER_CATEGORIES: Array<"All" | ItemCategory> = [
+  "All",
+  "Textbooks",
+  "Electronics",
+  "Engineering Gear",
+  "Notes",
+  "Hostel",
+];
 
 export default function Home() {
-  // ── YOUR STATE LOGIC — DO NOT TOUCH ──────────────────────────────────────
   const [isVerified, setIsVerified] = useState(false);
-  const [selectedItem, setSelectedItem] = useState<any>(null);
-  const [activeTab, setActiveTab] = useState("market");
-  // ─────────────────────────────────────────────────────────────────────────
+  const [selectedItem, setSelectedItem] = useState<MarketplaceItem | null>(null);
+  const [activeTab, setActiveTab] = useState<"market" | "dashboard">("market");
+  const [items, setItems] = useState<MarketplaceItem[]>(INITIAL_ITEMS);
+  const [searchQuery, setSearchQuery] = useState("");
+  const [selectedCategory, setSelectedCategory] = useState<"All" | ItemCategory>("All");
+  const [showCreateModal, setShowCreateModal] = useState(false);
 
-  const items = [
-    { id: 1, name: "Used Aerodynamics Textbook", price: "15 ALGO", condition: "Good" },
-    { id: 2, name: "Defianz Custom CAD Mouse", price: "25 ALGO", condition: "Mint" },
-    { id: 3, name: "Engineering Graphics Drafter", price: "10 ALGO", condition: "Fair" },
-    { id: 4, name: "Node.js Crash Course Notes", price: "5 ALGO", condition: "Mint" },
-  ];
+  const filteredItems = useMemo(() => {
+    return items.filter((item) => {
+      const matchesCategory =
+        selectedCategory === "All" || item.category === selectedCategory;
+      const q = searchQuery.trim().toLowerCase();
+      const matchesSearch =
+        !q ||
+        item.name.toLowerCase().includes(q) ||
+        item.description.toLowerCase().includes(q) ||
+        item.category.toLowerCase().includes(q);
+      return matchesCategory && matchesSearch;
+    });
+  }, [items, searchQuery, selectedCategory]);
 
   return (
     <main className="bg-[#0b0b0b] min-h-screen text-slate-200 font-sans selection:bg-green-500/30 relative overflow-x-hidden">
       <Navbar />
+      <LandingHero />
 
-      {/* ═══════════════════════════════════════════════════════════════════════
-          HERO SECTION — "Hi, CampusChain here"
-      ═══════════════════════════════════════════════════════════════════════ */}
-      <section className="relative min-h-screen flex flex-col items-center justify-center px-6 text-center overflow-hidden">
-
-        {/* Background grid lines */}
-        <div
-          className="pointer-events-none absolute inset-0 opacity-[0.04]"
-          style={{
-            backgroundImage:
-              "linear-gradient(#4ade80 1px, transparent 1px), linear-gradient(90deg, #4ade80 1px, transparent 1px)",
-            backgroundSize: "60px 60px",
-          }}
-        />
-
-        {/* Radial glow */}
-        <div className="pointer-events-none absolute inset-0 flex items-center justify-center">
-          <div className="w-[600px] h-[600px] rounded-full bg-green-500/5 blur-[120px]" />
-        </div>
-
-        {/* Top eyebrow label */}
-        <motion.p
-          initial={{ opacity: 0, y: -20 }}
-          animate={{ opacity: 1, y: 0 }}
-          transition={{ duration: 0.6, delay: 0.2 }}
-          className="font-mono text-xs uppercase tracking-[0.3em] text-green-500 mb-8 border border-green-500/30 px-4 py-1.5 rounded-full"
-        >
-          ◈ Web3 Campus Marketplace · DTU
-        </motion.p>
-
-        {/* Main greeting */}
-        <motion.h1
-          initial={{ opacity: 0, y: 40 }}
-          animate={{ opacity: 1, y: 0 }}
-          transition={{ duration: 0.8, delay: 0.35, ease: [0.22, 1, 0.36, 1] }}
-          className="text-5xl md:text-8xl font-black uppercase tracking-tighter leading-none"
-        >
-          <span className="text-white block">Hi,</span>
-          <span
-            className="block bg-gradient-to-r from-green-400 via-emerald-300 to-green-500 bg-clip-text text-transparent"
-            style={{ WebkitBackgroundClip: "text" }}
-          >
-            CampusChain
-          </span>
-          <span className="text-slate-500 block text-3xl md:text-5xl mt-3 font-bold tracking-tight">
-            here.
-          </span>
-        </motion.h1>
-
-        {/* Sub-copy */}
-        <motion.p
-          initial={{ opacity: 0, y: 30 }}
-          animate={{ opacity: 1, y: 0 }}
-          transition={{ duration: 0.7, delay: 0.55 }}
-          className="mt-8 max-w-xl text-slate-400 text-base md:text-lg leading-relaxed"
-        >
-          Buy, sell, and trade campus gear on-chain. Escrow-secured transactions.
-          Student-verified identities. Zero middlemen.
-        </motion.p>
-
-        {/* CTA pills */}
-        <motion.div
-          initial={{ opacity: 0, y: 20 }}
-          animate={{ opacity: 1, y: 0 }}
-          transition={{ duration: 0.6, delay: 0.75 }}
-          className="mt-10 flex flex-wrap gap-4 justify-center"
-        >
-          <span className="px-5 py-2.5 bg-green-500 text-black text-sm font-black uppercase tracking-widest rounded-lg cursor-default">
-            Algorand Powered
-          </span>
-          <span className="px-5 py-2.5 border border-slate-700 text-slate-300 text-sm font-bold uppercase tracking-widest rounded-lg cursor-default">
-            Pera Wallet Ready
-          </span>
-          <span className="px-5 py-2.5 border border-slate-700 text-slate-300 text-sm font-bold uppercase tracking-widest rounded-lg cursor-default">
-            DTU Verified
-          </span>
-        </motion.div>
-
-        {/* Scroll cue */}
-        <motion.div
-          initial={{ opacity: 0 }}
-          animate={{ opacity: 1 }}
-          transition={{ delay: 1.4, duration: 1 }}
-          className="absolute bottom-10 flex flex-col items-center gap-2 text-slate-600"
-        >
-          <span className="font-mono text-xs uppercase tracking-widest">Scroll</span>
-          <motion.div
-            animate={{ y: [0, 8, 0] }}
-            transition={{ repeat: Infinity, duration: 1.5 }}
-            className="w-px h-10 bg-gradient-to-b from-green-500 to-transparent"
-          />
-        </motion.div>
-      </section>
-
-      {/* ═══════════════════════════════════════════════════════════════════════
-          STATS + MARQUEE BRIDGE SECTION
-      ═══════════════════════════════════════════════════════════════════════ */}
-      <section className="relative bg-black py-24 overflow-hidden border-y border-slate-800/50">
-
-        {/* Background noise texture */}
-        <div className="pointer-events-none absolute inset-0 opacity-[0.03]"
-          style={{ backgroundImage: "url(\"data:image/svg+xml,%3Csvg viewBox='0 0 256 256' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='noise'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='4' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23noise)'/%3E%3C/svg%3E\")" }}
-        />
-
-        {/* Stats row */}
-        <div className="max-w-7xl mx-auto px-8 mb-20">
-          <Reveal className="grid grid-cols-2 md:grid-cols-4 gap-px bg-slate-800/40 rounded-2xl overflow-hidden border border-slate-800">
-            {[
-              { value: "340+", label: "Active Students" },
-              { value: "12K", label: "ALGO in Escrow" },
-              { value: "0%", label: "Platform Fee" },
-              { value: "100%", label: "On-Chain Verified" },
-            ].map((stat) => (
-              <div key={stat.label} className="bg-[#0b0b0b] px-8 py-10 flex flex-col gap-2 group hover:bg-slate-900/60 transition-colors">
-                <span className="text-4xl md:text-5xl font-black text-green-400 tracking-tighter tabular-nums">
-                  {stat.value}
-                </span>
-                <span className="font-mono text-xs text-slate-500 uppercase tracking-widest">
-                  {stat.label}
-                </span>
-              </div>
-            ))}
-          </Reveal>
-        </div>
-
-        {/* Scrolling marquee */}
-        <div className="relative">
-          {/* fade masks */}
-          <div className="absolute left-0 top-0 bottom-0 w-24 bg-gradient-to-r from-black to-transparent z-10 pointer-events-none" />
-          <div className="absolute right-0 top-0 bottom-0 w-24 bg-gradient-to-l from-black to-transparent z-10 pointer-events-none" />
-
-          <motion.div
-            animate={{ x: ["0%", "-50%"] }}
-            transition={{ repeat: Infinity, duration: 24, ease: "linear" }}
-            className="flex gap-12 whitespace-nowrap w-max"
-          >
-            {[...Array(2)].map((_, ri) => (
-              <div key={ri} className="flex gap-12 items-center">
-                {[
-                  "Escrow Secured",
-                  "◈",
-                  "Pera Wallet",
-                  "◈",
-                  "DTU Verified",
-                  "◈",
-                  "Algorand L1",
-                  "◈",
-                  "Zero Middlemen",
-                  "◈",
-                  "Smart Contracts",
-                  "◈",
-                  "Campus Native",
-                  "◈",
-                ].map((word, i) => (
-                  <span
-                    key={i}
-                    className={`font-black uppercase tracking-widest text-sm ${
-                      word === "◈" ? "text-green-500" : "text-slate-600"
-                    }`}
-                  >
-                    {word}
-                  </span>
-                ))}
-              </div>
-            ))}
-          </motion.div>
-        </div>
-
-        {/* Feature highlights row */}
-        <div className="max-w-7xl mx-auto px-8 mt-20 grid grid-cols-1 md:grid-cols-3 gap-6">
-          {[
-            {
-              icon: "⬡",
-              title: "Escrow Protection",
-              desc: "Funds are locked on-chain until delivery is confirmed. No trust required.",
-            },
-            {
-              icon: "◈",
-              title: "Student Identity",
-              desc: "Only verified DTU students can access the marketplace. No outsiders.",
-            },
-            {
-              icon: "⟁",
-              title: "Instant Settlement",
-              desc: "Algorand finalizes in 4 seconds. Your ALGO moves as fast as you do.",
-            },
-          ].map((f, i) => (
-            <motion.div
-              key={f.title}
-              initial={{ opacity: 0, y: 40 }}
-              whileInView={{ opacity: 1, y: 0 }}
-              viewport={{ once: true, margin: "-60px" }}
-              transition={{ duration: 0.6, delay: i * 0.12, ease: [0.22, 1, 0.36, 1] }}
-              className="bg-[#0b0b0b] border border-slate-800 rounded-xl p-8 hover:border-green-500/30 hover:shadow-[0_0_30px_rgba(74,222,128,0.06)] transition-all duration-300 group"
-            >
-              <span className="text-3xl text-green-500 block mb-5 group-hover:scale-110 transition-transform origin-left">
-                {f.icon}
-              </span>
-              <h3 className="text-white font-black text-lg uppercase tracking-wide mb-2">
-                {f.title}
-              </h3>
-              <p className="text-slate-500 text-sm leading-relaxed">{f.desc}</p>
-            </motion.div>
-          ))}
-        </div>
-      </section>
-
-      {/* ═══════════════════════════════════════════════════════════════════════
-          GATED DTU ECOSYSTEM
-      ═══════════════════════════════════════════════════════════════════════ */}
       <div className="relative z-20 bg-slate-950 border-t border-green-500/20 shadow-[0_-20px_50px_rgba(0,0,0,0.8)] min-h-screen">
         <AnimatePresence mode="wait">
-
-          {/* ── LOCK SCREEN ─────────────────────────────────────────────── */}
           {!isVerified ? (
             <motion.div
               key="verification-gate"
@@ -274,8 +65,7 @@ export default function Home() {
               transition={{ duration: 0.5, ease: "easeInOut" }}
               className="flex flex-col items-center justify-center py-32 px-4"
             >
-              {/* Gate label */}
-              <Reveal className="mb-8 text-center">
+              <div className="mb-8 text-center">
                 <p className="font-mono text-xs text-green-500 uppercase tracking-[0.3em] mb-3">
                   ◈ Identity Protocol
                 </p>
@@ -285,29 +75,23 @@ export default function Home() {
                 <p className="text-slate-500 mt-3 text-sm">
                   Access restricted to verified DTU students.
                 </p>
-              </Reveal>
+              </div>
 
               <div className="max-w-md w-full relative">
                 <div className="absolute -inset-1 bg-gradient-to-r from-green-500/20 to-emerald-500/20 rounded-2xl blur-xl opacity-50 pointer-events-none" />
                 <div className="relative z-10">
-                  {/* YOUR onClick preserved exactly */}
                   <StudentVerification onVerified={() => setIsVerified(true)} />
                 </div>
               </div>
             </motion.div>
-
           ) : (
-
-            /* ── UNLOCKED DASHBOARD ───────────────────────────────────── */
             <motion.div
               key="marketplace-dashboard"
               initial={{ opacity: 0, y: 40 }}
               animate={{ opacity: 1, y: 0 }}
               transition={{ duration: 0.7, delay: 0.2, ease: "easeOut" }}
             >
-
-              {/* BRANDING HEADER */}
-              <Reveal className="max-w-7xl mx-auto px-8 pt-16 pb-8">
+              <div className="max-w-7xl mx-auto px-8 pt-16 pb-8">
                 <div className="flex items-center gap-4">
                   <div className="h-12 w-12 rounded-full bg-green-500/20 border border-green-500/50 flex items-center justify-center text-green-400 font-black">
                     AR
@@ -317,18 +101,16 @@ export default function Home() {
                       Welcome, ANUBHAV RAJPUT
                     </h2>
                     <p className="text-slate-400 font-mono text-xs uppercase tracking-widest mt-1">
-                      Authenticated: Team Eonyx · DTU Defianz Tech Team
+                      Authenticated: Team Eonyx · DTU Tech Team
                     </p>
                   </div>
                 </div>
-              </Reveal>
+              </div>
 
-              {/* TAB SWITCHER */}
-              <Reveal delay={0.05} className="max-w-7xl mx-auto px-8 mb-4 border-b border-slate-800 flex gap-8">
-                {/* YOUR onClick functions preserved exactly */}
+              <div className="max-w-7xl mx-auto px-8 mb-4 border-b border-slate-800 flex gap-8">
                 <button
                   onClick={() => setActiveTab("market")}
-                  className={`pb-4 font-bold uppercase tracking-wider transition-colors border-b-2 ${
+                  className={`pb-4 font-bold uppercase tracking-wider transition-colors border-b-2 cursor-pointer ${
                     activeTab === "market"
                       ? "text-green-400 border-green-400"
                       : "text-slate-500 border-transparent hover:text-white"
@@ -338,7 +120,7 @@ export default function Home() {
                 </button>
                 <button
                   onClick={() => setActiveTab("dashboard")}
-                  className={`pb-4 font-bold uppercase tracking-wider transition-colors border-b-2 ${
+                  className={`pb-4 font-bold uppercase tracking-wider transition-colors border-b-2 cursor-pointer ${
                     activeTab === "dashboard"
                       ? "text-green-400 border-green-400"
                       : "text-slate-500 border-transparent hover:text-white"
@@ -346,20 +128,14 @@ export default function Home() {
                 >
                   My Dashboard
                 </button>
-              </Reveal>
+              </div>
 
-              {/* DYNAMIC CONTENT */}
               {activeTab === "market" ? (
                 <>
-                  {/* Campus Services — wrapped for scroll reveal */}
-                  <Reveal delay={0.1}>
-                    <CampusServices />
-                  </Reveal>
+                  <CampusServices />
 
-                  {/* Marketplace Grid */}
                   <div className="max-w-7xl mx-auto px-8 py-16">
-
-                    <Reveal className="flex justify-between items-end mb-12">
+                    <div className="flex flex-col md:flex-row md:justify-between md:items-end gap-6 mb-10">
                       <div>
                         <p className="font-mono text-xs text-green-500 uppercase tracking-[0.25em] mb-2">
                           ◈ On-Chain Exchange
@@ -368,87 +144,136 @@ export default function Home() {
                           Latest Drops
                         </h2>
                         <p className="text-slate-400 mt-2 font-medium">
-                          Decentralized gear exchange.
+                          Decentralized gear exchange with AI auto-listing.
                         </p>
                       </div>
-                      <PeraWalletConnect />
-                    </Reveal>
 
-                    {/* Cards — staggered scroll reveal */}
-                    <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6">
-                      {items.map((item, i) => (
-                        <motion.div
-                          key={item.id}
-                          initial={{ opacity: 0, y: 50 }}
-                          whileInView={{ opacity: 1, y: 0 }}
-                          viewport={{ once: true, margin: "-60px" }}
-                          transition={{
-                            duration: 0.6,
-                            delay: i * 0.1,
-                            ease: [0.22, 1, 0.36, 1],
-                          }}
-                          /* YOUR onClick preserved exactly */
-                          onClick={() => setSelectedItem(item)}
-                          className="group bg-[#0b0b0b] border border-slate-800 rounded-xl p-5 flex flex-col gap-4 hover:border-green-500/50 hover:shadow-[0_0_30px_rgba(74,222,128,0.12)] transition-all duration-300 cursor-pointer"
+                      <div className="flex flex-wrap items-center gap-3">
+                        <button
+                          onClick={() => setShowCreateModal(true)}
+                          className="px-5 py-3 bg-green-500 hover:bg-green-400 text-black font-black text-xs uppercase tracking-widest rounded-lg flex items-center gap-2 transition-colors cursor-pointer"
                         >
-                          <div className="aspect-square bg-slate-900 rounded-lg flex items-center justify-center text-slate-600 border border-slate-800 group-hover:scale-[1.02] transition-transform overflow-hidden relative">
-                            <span className="font-mono text-xs uppercase tracking-widest">
-                              Image Space
-                            </span>
-                            {/* Green corner accent on hover */}
-                            <span className="absolute top-2 right-2 w-2 h-2 rounded-full bg-green-500 opacity-0 group-hover:opacity-100 transition-opacity" />
-                          </div>
-                          <div className="flex-1 mt-2">
-                            <h3 className="font-bold text-lg leading-tight text-white">
-                              {item.name}
-                            </h3>
-                            <div className="flex justify-between items-center mt-4">
-                              <span className="text-green-400 font-black tracking-wide">
-                                {item.price}
-                              </span>
-                              <span className="text-xs px-2 py-1 bg-slate-900 rounded border border-slate-700 text-slate-300 font-medium uppercase">
-                                {item.condition}
-                              </span>
-                            </div>
-                          </div>
-                        </motion.div>
-                      ))}
+                          <Plus className="w-4 h-4" />
+                          Post Item (AI)
+                        </button>
+                        <PeraWalletConnect />
+                      </div>
                     </div>
+
+                    {/* Search & Category Filter Bar */}
+                    <div className="flex flex-col md:flex-row gap-4 justify-between items-stretch md:items-center mb-10">
+                      <div className="relative flex-1 max-w-md">
+                        <Search className="w-4 h-4 text-slate-500 absolute left-3.5 top-1/2 -translate-y-1/2" />
+                        <input
+                          type="text"
+                          value={searchQuery}
+                          onChange={(e) => setSearchQuery(e.target.value)}
+                          placeholder="Search calculators, books, notes..."
+                          className="w-full bg-[#0b0b0b] border border-slate-800 rounded-lg pl-10 pr-4 py-2.5 text-sm text-white placeholder:text-slate-600 focus:outline-none focus:border-green-500"
+                        />
+                      </div>
+
+                      <div className="flex flex-wrap gap-2">
+                        {FILTER_CATEGORIES.map((cat) => (
+                          <button
+                            key={cat}
+                            onClick={() => setSelectedCategory(cat)}
+                            className={`px-3.5 py-1.5 rounded-full font-mono text-xs uppercase tracking-wider border transition-colors cursor-pointer ${
+                              selectedCategory === cat
+                                ? "bg-green-500/20 border-green-500 text-green-400"
+                                : "bg-[#0b0b0b] border-slate-800 text-slate-400 hover:text-white"
+                            }`}
+                          >
+                            {cat}
+                          </button>
+                        ))}
+                      </div>
+                    </div>
+
+                    {filteredItems.length === 0 ? (
+                      <div className="border border-dashed border-slate-800 rounded-xl py-16 text-center text-slate-500 font-mono text-sm">
+                        No campus items match your search. Try another filter or post one with AI.
+                      </div>
+                    ) : (
+                      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6">
+                        {filteredItems.map((item, i) => (
+                          <motion.div
+                            key={item.id}
+                            initial={{ opacity: 0, y: 30 }}
+                            whileInView={{ opacity: 1, y: 0 }}
+                            viewport={{ once: true, margin: "-40px" }}
+                            transition={{ duration: 0.45, delay: i * 0.06 }}
+                            onClick={() => setSelectedItem(item)}
+                            className="group bg-[#0b0b0b] border border-slate-800 rounded-xl p-5 flex flex-col gap-4 hover:border-green-500/50 hover:shadow-[0_0_30px_rgba(74,222,128,0.12)] transition-all duration-300 cursor-pointer"
+                          >
+                            <div className="aspect-square bg-slate-900 rounded-lg flex flex-col items-center justify-center text-slate-500 border border-slate-800 group-hover:scale-[1.02] transition-transform overflow-hidden relative p-4 text-center">
+                              <span className="font-mono text-[10px] uppercase tracking-widest text-green-500 mb-2">
+                                {item.category}
+                              </span>
+                              <span className="font-bold text-slate-300 text-sm line-clamp-2">
+                                {item.name}
+                              </span>
+                              <span className="absolute top-2 right-2 w-2 h-2 rounded-full bg-green-500 opacity-0 group-hover:opacity-100 transition-opacity" />
+                            </div>
+
+                            <div className="flex-1 flex flex-col justify-between gap-3">
+                              <div>
+                                <h3 className="font-bold text-lg leading-tight text-white">
+                                  {item.name}
+                                </h3>
+                                <p className="text-xs text-slate-400 mt-1.5 line-clamp-2">
+                                  {item.description}
+                                </p>
+                              </div>
+
+                              <div className="flex justify-between items-center pt-2 border-t border-slate-800/80">
+                                <div>
+                                  <span className="text-green-400 font-black tracking-wide block">
+                                    {item.price}
+                                  </span>
+                                  <span className="font-mono text-[11px] text-slate-500">
+                                    ₹{item.priceInr}
+                                  </span>
+                                </div>
+                                <span className="text-xs px-2 py-1 bg-slate-900 rounded border border-slate-700 text-slate-300 font-medium uppercase">
+                                  {item.condition}
+                                </span>
+                              </div>
+                            </div>
+                          </motion.div>
+                        ))}
+                      </div>
+                    )}
                   </div>
                 </>
               ) : (
-                <Reveal>
-                  <UserDashboard />
-                </Reveal>
+                <UserDashboard />
               )}
-
             </motion.div>
           )}
         </AnimatePresence>
       </div>
 
-      {/* ═══════════════════════════════════════════════════════════════════════
-          ESCROW CHECKOUT MODAL — YOUR LOGIC PRESERVED EXACTLY
-      ═══════════════════════════════════════════════════════════════════════ */}
+      {showCreateModal && (
+        <CreateListingModal
+          onClose={() => setShowCreateModal(false)}
+          onCreate={(newItem) => setItems((prev) => [newItem, ...prev])}
+        />
+      )}
+
       {selectedItem && (
         <CheckoutModal
           item={selectedItem}
           onClose={() => {
             setSelectedItem(null);
-            setActiveTab("dashboard"); // Automatically flips to dashboard after checkout!
+            setActiveTab("dashboard");
           }}
         />
       )}
 
-      {/* ═══════════════════════════════════════════════════════════════════════
-          FOOTER — TEAM EONYX
-      ═══════════════════════════════════════════════════════════════════════ */}
       <footer className="relative bg-black border-t border-slate-800/60 overflow-hidden">
-        {/* Subtle glow line */}
         <div className="absolute top-0 left-1/2 -translate-x-1/2 w-1/2 h-px bg-gradient-to-r from-transparent via-green-500/50 to-transparent" />
-
         <div className="max-w-7xl mx-auto px-8 py-12 flex flex-col md:flex-row items-center justify-between gap-6">
-          {/* Brand mark */}
           <div className="flex items-center gap-3">
             <span className="text-green-500 font-black text-lg tracking-tight">
               Campus<span className="text-white">Chain</span>
@@ -459,10 +284,8 @@ export default function Home() {
             </span>
           </div>
 
-          {/* Team credit */}
           <p className="font-mono text-xs text-slate-500 text-center leading-relaxed">
-            Built by{" "}
-            <span className="text-green-400 font-bold">Team Eonyx</span>
+            Built by <span className="text-green-400 font-bold">Team Eonyx</span>
             {" · "}
             <span className="text-slate-300">Anubhav Rajput</span>
             <span className="text-slate-600"> · </span>
@@ -473,7 +296,6 @@ export default function Home() {
             <span className="text-slate-300">Arpan Gupta</span>
           </p>
 
-          {/* Chain tag */}
           <span className="px-3 py-1 border border-green-500/30 rounded-full text-green-500 font-mono text-xs uppercase tracking-widest">
             ◈ On-Chain
           </span>
@@ -482,4 +304,3 @@ export default function Home() {
     </main>
   );
 }
-
