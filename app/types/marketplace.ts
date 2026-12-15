@@ -6,6 +6,34 @@ export type ItemCategory =
   | "Hostel";
 
 export type ItemCondition = "Mint" | "Good" | "Fair";
+export interface StudentProfile {
+  id: string;
+  full_name: string;
+  email: string;
+  hostel_or_area: string;
+  contact_handle?: string; // <-- add this line
+  skills: string[];
+  is_runner: boolean;
+  // keep any other existing fields you already have here
+}
+
+export interface HandoverMessage {
+  id: string;
+  thread_type: "delivery" | "barter";
+  reference_id: string;
+  sender_id: string;
+  sender_name: string;
+  body: string;
+  created_at: string;
+}
+
+export interface VerifiedPeerContact {
+  peer_id: string;
+  full_name: string;
+  email: string;
+  hostel_or_area: string;
+  contact_handle: string;
+}
 
 export interface StudentProfile {
   id: string;

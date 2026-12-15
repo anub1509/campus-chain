@@ -3,15 +3,23 @@ import { useCallback, useEffect, useState } from "react";
 import {
   BookOpen,
   CheckCircle2,
+  LayoutGrid,
   Loader2,
+  MapPin,
+  MessageSquare,
   Package,
+  Phone,
   RotateCcw,
   Save,
-  Settings2,
+  Sparkles,
   Trash2,
   Truck,
+  UserCheck,
 } from "lucide-react";
 import { supabase } from "../lib/supabase";
+import EscrowOrdersPanel from "./EscrowOrdersPanel";
+import HandoverDrawer from "./HandoverDrawer";
+import UpiSettingsCard from "./UpiSettingsCard";
 import type {
   BarterTask,
   DeliveryRequest,
@@ -24,19 +32,37 @@ interface Props {
   onProfileUpdated: (updated: StudentProfile) => void;
 }
 
+type DashboardSection =
+  | "all"
+  | "listings"
+  | "payments"
+  | "activity"
+  | "profile";
+
 export default function UserDashboard({ profile, onProfileUpdated }: Props) {
   const [myListings, setMyListings] = useState<MarketplaceItem[]>([]);
   const [myDeliveries, setMyDeliveries] = useState<DeliveryRequest[]>([]);
   const [myTasks, setMyTasks] = useState<BarterTask[]>([]);
   const [loading, setLoading] = useState(true);
   const [busyId, setBusyId] = useState<string | null>(null);
+  const [activeSection, setActiveSection] = useState<DashboardSection>("all");
 
   // Live Profile / Runner Preferences State
   const [hostelOrArea, setHostelOrArea] = useState(profile.hostel_or_area);
+  const [contactHandle, setContactHandle] = useState(
+    profile.contact_handle ?? ""
+  );
   const [skillsInput, setSkillsInput] = useState(profile.skills.join(", "));
   const [isRunner, setIsRunner] = useState(profile.is_runner);
   const [savingProfile, setSavingProfile] = useState(false);
   const [profileNotice, setProfileNotice] = useState("");
+
+  // Active Handover Drawer State
+  const [activeThread, setActiveThread] = useState<{
+    type: "delivery" | "barter";
+    id: string;
+    title: string;
+  } | null>(null);
 
   const fetchDashboardData = useCallback(async () => {
     const [{ data: listingsData }, { data: deliveriesData }, { data: tasksData }] =
@@ -106,6 +132,7 @@ export default function UserDashboard({ profile, onProfileUpdated }: Props) {
         .from("profiles")
         .update({
           hostel_or_area: hostelOrArea.trim(),
+          contact_handle: contactHandle.trim(),
           skills: parsedSkills,
           is_runner: isRunner,
         })
@@ -116,10 +143,11 @@ export default function UserDashboard({ profile, onProfileUpdated }: Props) {
       onProfileUpdated({
         ...profile,
         hostel_or_area: hostelOrArea.trim(),
+        contact_handle: contactHandle.trim(),
         skills: parsedSkills,
         is_runner: isRunner,
       });
-      setProfileNotice("Profile preferences saved live.");
+      setProfileNotice("Profile & post-match contact updated.");
     } catch (err) {
       const msg =
         err && typeof err === "object" && "message" in err
@@ -132,6 +160,7 @@ export default function UserDashboard({ profile, onProfileUpdated }: Props) {
   };
 
   const handleToggleListingStatus = async (item: MarketplaceItem) => {
+    if (item.status === "escrow_locked") return;
     setBusyId(item.id);
     const nextStatus = item.status === "available" ? "sold" : "available";
     try {
@@ -205,327 +234,592 @@ export default function UserDashboard({ profile, onProfileUpdated }: Props) {
     }
   };
 
-  const activeListingCount = myListings.filter((l) => l.status === "available").length;
+  const activeListingCount = myListings.filter(
+    (l) => l.status === "available"
+  ).length;
   const soldListingCount = myListings.filter((l) => l.status === "sold").length;
-  const completedDeliveries = myDeliveries.filter((d) => d.status === "delivered").length;
+  const completedDeliveries = myDeliveries.filter(
+    (d) => d.status === "delivered"
+  ).length;
   const completedTasks = myTasks.filter((t) => t.status === "completed").length;
 
   if (loading) {
     return (
-      <div className="max-w-7xl mx-auto px-8 py-20 text-center font-mono text-xs uppercase tracking-widest text-green-400">
-        Loading your campus records...
+      <div className="max-w-7xl mx-auto px-4 sm:px-8 py-24 flex flex-col items-center justify-center gap-3 text-slate-400">
+        <Loader2 className="w-6 h-6 animate-spin text-emerald-400" />
+        <p className="text-xs font-medium tracking-wide">
+          Syncing your campus workspace...
+        </p>
       </div>
     );
   }
 
+  const navTabs: { id: DashboardSection; label: string; count?: number }[] = [
+    { id: "all", label: "Overview" },
+    { id: "listings", label: "My Listings", count: myListings.length },
+    { id: "payments", label: "UPI & Orders" },
+    {
+      id: "activity",
+      label: "Deliveries & Barter",
+      count: myDeliveries.length + myTasks.length,
+    },
+    { id: "profile", label: "Profile & QR" },
+  ];
+
   return (
-    <div className="max-w-7xl mx-auto px-8 py-10 space-y-10">
-      {/* Live Account Stats */}
-      <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
-        <div className="bg-slate-950 border border-slate-800 rounded-2xl p-5">
-          <p className="font-mono text-[11px] text-slate-500 uppercase">Active Listings</p>
-          <p className="text-3xl font-black text-white mt-1">{activeListingCount}</p>
-        </div>
-        <div className="bg-slate-950 border border-slate-800 rounded-2xl p-5">
-          <p className="font-mono text-[11px] text-slate-500 uppercase">Items Sold</p>
-          <p className="text-3xl font-black text-green-400 mt-1">{soldListingCount}</p>
-        </div>
-        <div className="bg-slate-950 border border-slate-800 rounded-2xl p-5">
-          <p className="font-mono text-[11px] text-slate-500 uppercase">Deliveries Completed</p>
-          <p className="text-3xl font-black text-white mt-1">{completedDeliveries}</p>
-        </div>
-        <div className="bg-slate-950 border border-slate-800 rounded-2xl p-5">
-          <p className="font-mono text-[11px] text-slate-500 uppercase">Barter Tasks Done</p>
-          <p className="text-3xl font-black text-green-400 mt-1">{completedTasks}</p>
-        </div>
-      </div>
-
-      {/* Profile, Skills & Runner Toggle */}
-      <section className="bg-slate-950 border border-slate-800 rounded-2xl p-6">
-        <div className="flex items-center gap-2 mb-4">
-          <Settings2 className="w-4 h-4 text-green-400" />
-          <h2 className="text-lg font-black text-white uppercase tracking-tight">
-            Student Profile & Live Ping Settings
-          </h2>
-        </div>
-
-        <form onSubmit={handleSavePreferences} className="grid grid-cols-1 md:grid-cols-3 gap-4 items-end">
-          <div>
-            <label className="block font-mono text-xs text-slate-400 uppercase mb-1">
-              Hostel / Campus Zone
-            </label>
-            <input
-              type="text"
-              value={hostelOrArea}
-              onChange={(e) => setHostelOrArea(e.target.value)}
-              className="w-full bg-black border border-slate-800 rounded-lg px-3 py-2 text-sm text-white focus:outline-none focus:border-green-500"
-            />
+    <div className="max-w-7xl mx-auto px-4 sm:px-8 py-8 space-y-8">
+      {/* Workspace Header & Segmented Navigation */}
+      <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4 pb-6 border-b border-white/[0.08]">
+        <div>
+          <div className="inline-flex items-center gap-2 px-2.5 py-1 rounded-full bg-emerald-500/10 border border-emerald-500/20 text-emerald-400 text-[11px] font-medium mb-2">
+            <span className="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-pulse" />
+            Verified Campus Account
           </div>
-
-          <div>
-            <label className="block font-mono text-xs text-slate-400 uppercase mb-1">
-              Skills (Used by AI Barter Matcher)
-            </label>
-            <input
-              type="text"
-              value={skillsInput}
-              onChange={(e) => setSkillsInput(e.target.value)}
-              placeholder="Python, SolidWorks, CAD, React"
-              className="w-full bg-black border border-slate-800 rounded-lg px-3 py-2 text-sm text-white focus:outline-none focus:border-green-500"
-            />
-          </div>
-
-          <div className="flex flex-wrap items-center justify-between gap-3">
-            <label className="flex items-center gap-2.5 text-xs text-slate-300 cursor-pointer">
-              <input
-                type="checkbox"
-                checked={isRunner}
-                onChange={(e) => setIsRunner(e.target.checked)}
-                className="accent-green-500 w-4 h-4"
-              />
-              <span>Active Campus Runner</span>
-            </label>
-
-            <button
-              type="submit"
-              disabled={savingProfile}
-              className="px-4 py-2 bg-green-500 hover:bg-green-400 disabled:opacity-60 text-black font-black text-xs uppercase tracking-wider rounded-lg flex items-center gap-1.5 cursor-pointer"
-            >
-              {savingProfile ? (
-                <Loader2 className="w-3.5 h-3.5 animate-spin" />
-              ) : (
-                <Save className="w-3.5 h-3.5" />
-              )}
-              Save
-            </button>
-          </div>
-        </form>
-
-        {profileNotice && (
-          <p className="mt-3 font-mono text-xs text-green-400">{profileNotice}</p>
-        )}
-      </section>
-
-      {/* My Marketplace Listings */}
-      <section className="space-y-4">
-        <div className="flex items-center gap-2">
-          <Package className="w-5 h-5 text-green-400" />
-          <h2 className="text-xl font-black text-white uppercase tracking-tight">
-            My Listings ({myListings.length})
-          </h2>
-        </div>
-
-        {myListings.length === 0 ? (
-          <p className="font-mono text-xs text-slate-500 border border-dashed border-slate-800 rounded-xl p-8 text-center">
-            You have not posted any campus listings yet.
+          <h1 className="text-2xl sm:text-3xl font-bold tracking-tight text-white">
+            Welcome back, {profile.full_name.split(" ")[0]}
+          </h1>
+          <p className="text-sm text-slate-400 mt-1">
+            Manage your listings, UPI QR payouts, peer deliveries, and skill swaps in one place.
           </p>
-        ) : (
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-            {myListings.map((item) => (
-              <div
-                key={item.id}
-                className="bg-slate-950 border border-slate-800 rounded-xl p-4 flex items-center justify-between gap-4"
+        </div>
+
+        {/* Segmented Control Bar */}
+        <div className="flex items-center gap-1 p-1 rounded-xl bg-[#0d121c] border border-white/[0.08] overflow-x-auto">
+          {navTabs.map((tab) => {
+            const active = activeSection === tab.id;
+            return (
+              <button
+                key={tab.id}
+                type="button"
+                onClick={() => setActiveSection(tab.id)}
+                className={`px-3.5 py-2 rounded-lg text-xs font-medium whitespace-nowrap transition-all flex items-center gap-1.5 cursor-pointer ${
+                  active
+                    ? "bg-gradient-to-r from-emerald-500 to-teal-500 text-slate-950 font-semibold shadow-sm"
+                    : "text-slate-400 hover:text-white hover:bg-white/[0.04]"
+                }`}
               >
-                <div className="flex items-center gap-3.5 min-w-0">
-                  {item.image_url && (
-                    <img
-                      src={item.image_url}
-                      alt={item.name}
-                      className="w-14 h-14 rounded-lg object-cover border border-slate-800 shrink-0"
-                    />
-                  )}
-                  <div className="min-w-0">
-                    <div className="flex items-center gap-2">
-                      <h3 className="font-bold text-white text-sm truncate">
-                        {item.name}
-                      </h3>
-                      <span
-                        className={`px-2 py-0.5 rounded font-mono text-[10px] uppercase shrink-0 ${
-                          item.status === "available"
-                            ? "bg-green-500/15 text-green-400"
-                            : "bg-slate-800 text-slate-400"
-                        }`}
-                      >
-                        {item.status}
-                      </span>
-                    </div>
-                    <p className="font-mono text-xs text-slate-400 mt-1">
-                      ₹{item.price_inr} · {item.price} · {item.condition}
-                    </p>
-                  </div>
-                </div>
-
-                <div className="flex items-center gap-2 shrink-0">
-                  <button
-                    onClick={() => handleToggleListingStatus(item)}
-                    disabled={busyId === item.id}
-                    className="px-3 py-1.5 bg-slate-900 hover:bg-slate-800 border border-slate-700 text-xs font-mono uppercase text-slate-200 rounded-lg flex items-center gap-1 cursor-pointer"
+                <span>{tab.label}</span>
+                {typeof tab.count === "number" && (
+                  <span
+                    className={`px-1.5 py-0.5 rounded-full text-[10px] font-mono ${
+                      active
+                        ? "bg-black/20 text-slate-950"
+                        : "bg-white/[0.06] text-slate-300"
+                    }`}
                   >
-                    {item.status === "available" ? (
-                      <>
-                        <CheckCircle2 className="w-3.5 h-3.5 text-green-400" />
-                        Mark Sold
-                      </>
-                    ) : (
-                      <>
-                        <RotateCcw className="w-3.5 h-3.5 text-amber-400" />
-                        Relist
-                      </>
-                    )}
-                  </button>
-
-                  <button
-                    onClick={() => handleDeleteListing(item.id)}
-                    disabled={busyId === item.id}
-                    title="Delete Listing"
-                    className="p-2 bg-slate-900 hover:bg-red-500/20 border border-slate-800 hover:border-red-500/40 text-slate-400 hover:text-red-400 rounded-lg cursor-pointer"
-                  >
-                    <Trash2 className="w-4 h-4" />
-                  </button>
-                </div>
-              </div>
-            ))}
-          </div>
-        )}
-      </section>
-
-      {/* Deliveries & Barter Lifecycle */}
-      <div className="grid grid-cols-1 lg:grid-cols-2 gap-8">
-        {/* My Deliveries */}
-        <section className="space-y-4">
-          <div className="flex items-center gap-2">
-            <Truck className="w-5 h-5 text-green-400" />
-            <h2 className="text-xl font-black text-white uppercase tracking-tight">
-              My P2P Deliveries ({myDeliveries.length})
-            </h2>
-          </div>
-
-          {myDeliveries.length === 0 ? (
-            <p className="font-mono text-xs text-slate-500 border border-dashed border-slate-800 rounded-xl p-8 text-center">
-              No delivery runs requested or accepted yet.
-            </p>
-          ) : (
-            <div className="space-y-3">
-              {myDeliveries.map((del) => {
-                const isRequester = del.requester_id === profile.id;
-                return (
-                  <div
-                    key={del.id}
-                    className="bg-slate-950 border border-slate-800 rounded-xl p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3"
-                  >
-                    <div>
-                      <div className="flex items-center gap-2">
-                        <span className="font-mono text-[10px] uppercase px-2 py-0.5 rounded bg-slate-900 text-slate-300 border border-slate-800">
-                          {isRequester ? "Requester" : "Runner"}
-                        </span>
-                        <span className="font-bold text-white text-sm">
-                          {del.item_title}
-                        </span>
-                      </div>
-                      <p className="text-xs text-slate-400 mt-1">
-                        {del.pickup_location} → {del.drop_location} ·{" "}
-                        <span className="text-green-400">{del.reward}</span>
-                      </p>
-                      {del.runner_name && (
-                        <p className="font-mono text-[11px] text-slate-500 mt-0.5">
-                          Runner: {del.runner_name} · Requester: {del.requester_name}
-                        </p>
-                      )}
-                    </div>
-
-                    {del.status === "accepted" ? (
-                      <button
-                        onClick={() => handleMarkDelivered(del)}
-                        disabled={busyId === del.id}
-                        className="px-3.5 py-2 bg-green-500 hover:bg-green-400 text-black font-black font-mono text-xs uppercase rounded-lg cursor-pointer shrink-0"
-                      >
-                        Mark Delivered
-                      </button>
-                    ) : (
-                      <span
-                        className={`font-mono text-[11px] uppercase px-2.5 py-1 rounded shrink-0 ${
-                          del.status === "delivered"
-                            ? "bg-green-500/15 text-green-400"
-                            : "bg-slate-900 text-slate-400"
-                        }`}
-                      >
-                        {del.status}
-                      </span>
-                    )}
-                  </div>
-                );
-              })}
-            </div>
-          )}
-        </section>
-
-        {/* My Assignment & Skill Barter Tasks */}
-        <section className="space-y-4">
-          <div className="flex items-center gap-2">
-            <BookOpen className="w-5 h-5 text-green-400" />
-            <h2 className="text-xl font-black text-white uppercase tracking-tight">
-              My Skill Barters ({myTasks.length})
-            </h2>
-          </div>
-
-          {myTasks.length === 0 ? (
-            <p className="font-mono text-xs text-slate-500 border border-dashed border-slate-800 rounded-xl p-8 text-center">
-              No assignment or skill barter tasks posted or accepted yet.
-            </p>
-          ) : (
-            <div className="space-y-3">
-              {myTasks.map((task) => {
-                const isPoster = task.poster_id === profile.id;
-                return (
-                  <div
-                    key={task.id}
-                    className="bg-slate-950 border border-slate-800 rounded-xl p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3"
-                  >
-                    <div>
-                      <div className="flex items-center gap-2">
-                        <span className="font-mono text-[10px] uppercase px-2 py-0.5 rounded bg-slate-900 text-slate-300 border border-slate-800">
-                          {isPoster ? "Poster" : "Helper"}
-                        </span>
-                        <span className="font-bold text-white text-sm">
-                          {task.title}
-                        </span>
-                      </div>
-                      <p className="text-xs text-green-400 mt-1">
-                        {task.offer_type}: {task.offer_detail}
-                      </p>
-                      {task.accepted_by_name && (
-                        <p className="font-mono text-[11px] text-slate-500 mt-0.5">
-                          Matched with: {isPoster ? task.accepted_by_name : task.poster_name}
-                        </p>
-                      )}
-                    </div>
-
-                    {task.status === "matched" ? (
-                      <button
-                        onClick={() => handleMarkTaskCompleted(task)}
-                        disabled={busyId === task.id}
-                        className="px-3.5 py-2 bg-green-500 hover:bg-green-400 text-black font-black font-mono text-xs uppercase rounded-lg cursor-pointer shrink-0"
-                      >
-                        Mark Completed
-                      </button>
-                    ) : (
-                      <span
-                        className={`font-mono text-[11px] uppercase px-2.5 py-1 rounded shrink-0 ${
-                          task.status === "completed"
-                            ? "bg-green-500/15 text-green-400"
-                            : "bg-slate-900 text-slate-400"
-                        }`}
-                      >
-                        {task.status}
-                      </span>
-                    )}
-                  </div>
-                );
-              })}
-            </div>
-          )}
-        </section>
+                    {tab.count}
+                  </span>
+                )}
+              </button>
+            );
+          })}
+        </div>
       </div>
+
+      {/* Bento KPI Strip */}
+      <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
+        <div className="bg-[#0d121c] border border-white/[0.08] rounded-2xl p-5 shadow-[inset_0_1px_0_0_rgba(255,255,255,0.05)]">
+          <div className="flex items-center justify-between">
+            <span className="text-xs font-medium text-slate-400">
+              Active Listings
+            </span>
+            <div className="w-8 h-8 rounded-lg bg-emerald-500/10 border border-emerald-500/20 flex items-center justify-center text-emerald-400">
+              <Package className="w-4 h-4" />
+            </div>
+          </div>
+          <p className="text-3xl font-bold text-white mt-3 tracking-tight">
+            {activeListingCount}
+          </p>
+          <p className="text-[11px] text-slate-500 mt-1">
+            Live on campus feed
+          </p>
+        </div>
+
+        <div className="bg-[#0d121c] border border-white/[0.08] rounded-2xl p-5 shadow-[inset_0_1px_0_0_rgba(255,255,255,0.05)]">
+          <div className="flex items-center justify-between">
+            <span className="text-xs font-medium text-slate-400">
+              Items Sold
+            </span>
+            <div className="w-8 h-8 rounded-lg bg-teal-500/10 border border-teal-500/20 flex items-center justify-center text-teal-400">
+              <CheckCircle2 className="w-4 h-4" />
+            </div>
+          </div>
+          <p className="text-3xl font-bold text-emerald-400 mt-3 tracking-tight">
+            {soldListingCount}
+          </p>
+          <p className="text-[11px] text-slate-500 mt-1">
+            Completed handovers
+          </p>
+        </div>
+
+        <div className="bg-[#0d121c] border border-white/[0.08] rounded-2xl p-5 shadow-[inset_0_1px_0_0_rgba(255,255,255,0.05)]">
+          <div className="flex items-center justify-between">
+            <span className="text-xs font-medium text-slate-400">
+              Peer Deliveries
+            </span>
+            <div className="w-8 h-8 rounded-lg bg-sky-500/10 border border-sky-500/20 flex items-center justify-center text-sky-400">
+              <Truck className="w-4 h-4" />
+            </div>
+          </div>
+          <p className="text-3xl font-bold text-white mt-3 tracking-tight">
+            {completedDeliveries}
+          </p>
+          <p className="text-[11px] text-slate-500 mt-1">
+            Campus runs finished
+          </p>
+        </div>
+
+        <div className="bg-[#0d121c] border border-white/[0.08] rounded-2xl p-5 shadow-[inset_0_1px_0_0_rgba(255,255,255,0.05)]">
+          <div className="flex items-center justify-between">
+            <span className="text-xs font-medium text-slate-400">
+              Skill Barters
+            </span>
+            <div className="w-8 h-8 rounded-lg bg-indigo-500/10 border border-indigo-500/20 flex items-center justify-center text-indigo-400">
+              <Sparkles className="w-4 h-4" />
+            </div>
+          </div>
+          <p className="text-3xl font-bold text-indigo-300 mt-3 tracking-tight">
+            {completedTasks}
+          </p>
+          <p className="text-[11px] text-slate-500 mt-1">
+            AI-matched tasks done
+          </p>
+        </div>
+      </div>
+
+      {/* SECTION: Profile & Seller UPI Setup */}
+      {(activeSection === "all" || activeSection === "profile") && (
+        <div className="grid grid-cols-1 xl:grid-cols-12 gap-6 items-start">
+          {/* Student Profile Card */}
+          <section className="xl:col-span-5 bg-[#0d121c] border border-white/[0.08] rounded-2xl p-6 shadow-[inset_0_1px_0_0_rgba(255,255,255,0.05)]">
+            <div className="flex items-center gap-2.5 mb-5">
+              <div className="w-8 h-8 rounded-lg bg-emerald-500/10 border border-emerald-500/20 flex items-center justify-center text-emerald-400">
+                <UserCheck className="w-4 h-4" />
+              </div>
+              <div>
+                <h2 className="text-base font-semibold text-white">
+                  Campus Identity &amp; Contact
+                </h2>
+                <p className="text-xs text-slate-400">
+                  Shared only after a peer matches your request
+                </p>
+              </div>
+            </div>
+
+            <form onSubmit={handleSavePreferences} className="space-y-4">
+              <div>
+                <label className="flex items-center gap-1.5 text-xs font-medium text-slate-300 mb-1.5">
+                  <MapPin className="w-3.5 h-3.5 text-emerald-400" />
+                  Hostel / Campus Zone
+                </label>
+                <input
+                  type="text"
+                  value={hostelOrArea}
+                  onChange={(e) => setHostelOrArea(e.target.value)}
+                  className="w-full bg-[#07090e] border border-white/[0.08] rounded-xl px-3.5 py-2.5 text-sm text-white placeholder:text-slate-600 focus:outline-none focus:border-emerald-500/60 transition-colors"
+                />
+              </div>
+
+              <div>
+                <label className="flex items-center gap-1.5 text-xs font-medium text-slate-300 mb-1.5">
+                  <Phone className="w-3.5 h-3.5 text-emerald-400" />
+                  WhatsApp / Phone (Post-Match Only)
+                </label>
+                <input
+                  type="text"
+                  value={contactHandle}
+                  onChange={(e) => setContactHandle(e.target.value)}
+                  placeholder="+91 98XXXXXXXX"
+                  className="w-full bg-[#07090e] border border-white/[0.08] rounded-xl px-3.5 py-2.5 text-sm text-white placeholder:text-slate-600 focus:outline-none focus:border-emerald-500/60 transition-colors"
+                />
+              </div>
+
+              <div>
+                <label className="block text-xs font-medium text-slate-300 mb-1.5">
+                  Skills (Used by AI Barter Matcher)
+                </label>
+                <input
+                  type="text"
+                  value={skillsInput}
+                  onChange={(e) => setSkillsInput(e.target.value)}
+                  placeholder="Python, SolidWorks, CAD, React"
+                  className="w-full bg-[#07090e] border border-white/[0.08] rounded-xl px-3.5 py-2.5 text-sm text-white placeholder:text-slate-600 focus:outline-none focus:border-emerald-500/60 transition-colors"
+                />
+              </div>
+
+              <div className="pt-2 flex items-center justify-between gap-3">
+                <label className="flex items-center gap-2.5 text-xs text-slate-300 cursor-pointer select-none">
+                  <input
+                    type="checkbox"
+                    checked={isRunner}
+                    onChange={(e) => setIsRunner(e.target.checked)}
+                    className="accent-emerald-500 w-4 h-4 rounded"
+                  />
+                  <span>Available as Campus Runner</span>
+                </label>
+
+                <button
+                  type="submit"
+                  disabled={savingProfile}
+                  className="px-4 py-2.5 bg-gradient-to-r from-emerald-500 to-teal-500 hover:from-emerald-400 hover:to-teal-400 disabled:opacity-60 text-slate-950 font-semibold text-xs rounded-xl flex items-center gap-1.5 transition-all cursor-pointer shadow-sm"
+                >
+                  {savingProfile ? (
+                    <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                  ) : (
+                    <Save className="w-3.5 h-3.5" />
+                  )}
+                  Save Profile
+                </button>
+              </div>
+
+              {profileNotice && (
+                <p className="text-xs text-emerald-400 bg-emerald-500/10 border border-emerald-500/20 rounded-lg px-3 py-2">
+                  {profileNotice}
+                </p>
+              )}
+            </form>
+          </section>
+
+          {/* Seller UPI ID & QR Code Card */}
+          <div className="xl:col-span-7">
+            <UpiSettingsCard
+              profile={profile}
+              onProfileUpdated={onProfileUpdated}
+            />
+          </div>
+        </div>
+      )}
+
+      {/* SECTION: Live UPI Orders */}
+      {(activeSection === "all" || activeSection === "payments") && (
+        <EscrowOrdersPanel profile={profile} />
+      )}
+
+      {/* SECTION: My Marketplace Listings */}
+      {(activeSection === "all" || activeSection === "listings") && (
+        <section className="space-y-4">
+          <div className="flex items-center justify-between">
+            <div className="flex items-center gap-2.5">
+              <div className="w-8 h-8 rounded-lg bg-emerald-500/10 border border-emerald-500/20 flex items-center justify-center text-emerald-400">
+                <LayoutGrid className="w-4 h-4" />
+              </div>
+              <div>
+                <h2 className="text-lg font-semibold text-white">
+                  My Listings ({myListings.length})
+                </h2>
+                <p className="text-xs text-slate-400">
+                  Manage availability, relist items, or remove old posts
+                </p>
+              </div>
+            </div>
+          </div>
+
+          {myListings.length === 0 ? (
+            <div className="bg-[#0d121c] border border-dashed border-white/[0.1] rounded-2xl p-10 text-center">
+              <p className="text-sm text-slate-400">
+                You have not posted any campus listings yet.
+              </p>
+            </div>
+          ) : (
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+              {myListings.map((item) => {
+                const isLocked = item.status === "escrow_locked";
+                return (
+                  <div
+                    key={item.id}
+                    className="bg-[#0d121c] hover:bg-[#111827] border border-white/[0.08] rounded-2xl p-4 flex items-center justify-between gap-4 transition-colors"
+                  >
+                    <div className="flex items-center gap-4 min-w-0">
+                      {item.image_url ? (
+                        <img
+                          src={item.image_url}
+                          alt={item.name}
+                          className="w-16 h-16 rounded-xl object-cover border border-white/[0.08] shrink-0"
+                        />
+                      ) : (
+                        <div className="w-16 h-16 rounded-xl bg-white/[0.04] border border-white/[0.08] flex items-center justify-center text-slate-500 shrink-0">
+                          <Package className="w-6 h-6" />
+                        </div>
+                      )}
+                      <div className="min-w-0">
+                        <div className="flex items-center gap-2">
+                          <h3 className="font-semibold text-white text-sm truncate">
+                            {item.name}
+                          </h3>
+                          <span
+                            className={`px-2 py-0.5 rounded-full text-[10px] font-medium capitalize shrink-0 ${
+                              item.status === "available"
+                                ? "bg-emerald-500/15 text-emerald-400 border border-emerald-500/20"
+                                : isLocked
+                                ? "bg-amber-500/15 text-amber-300 border border-amber-500/20"
+                                : "bg-slate-800 text-slate-400"
+                            }`}
+                          >
+                            {isLocked ? "UPI Pending" : item.status}
+                          </span>
+                        </div>
+                        <p className="font-mono text-xs text-emerald-400 font-semibold mt-1">
+                          ₹{item.price_inr}{" "}
+                          <span className="font-sans font-normal text-slate-400">
+                            · {item.condition}
+                          </span>
+                        </p>
+                      </div>
+                    </div>
+
+                    <div className="flex items-center gap-2 shrink-0">
+                      {isLocked ? (
+                        <span className="text-[11px] font-medium text-amber-400 px-2.5 py-1 rounded-lg bg-amber-500/10">
+                          Verify UTR above
+                        </span>
+                      ) : (
+                        <button
+                          onClick={() => handleToggleListingStatus(item)}
+                          disabled={busyId === item.id}
+                          className="px-3 py-2 bg-white/[0.04] hover:bg-white/[0.08] border border-white/[0.08] text-xs font-medium text-slate-200 rounded-xl flex items-center gap-1.5 transition-colors cursor-pointer"
+                        >
+                          {item.status === "available" ? (
+                            <>
+                              <CheckCircle2 className="w-3.5 h-3.5 text-emerald-400" />
+                              Mark Sold
+                            </>
+                          ) : (
+                            <>
+                              <RotateCcw className="w-3.5 h-3.5 text-amber-400" />
+                              Relist
+                            </>
+                          )}
+                        </button>
+                      )}
+
+                      <button
+                        onClick={() => handleDeleteListing(item.id)}
+                        disabled={busyId === item.id}
+                        title="Delete Listing"
+                        className="p-2 bg-white/[0.03] hover:bg-red-500/15 border border-white/[0.08] hover:border-red-500/30 text-slate-400 hover:text-red-400 rounded-xl transition-colors cursor-pointer"
+                      >
+                        <Trash2 className="w-4 h-4" />
+                      </button>
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+          )}
+        </section>
+      )}
+
+      {/* SECTION: Deliveries & Skill Barter */}
+      {(activeSection === "all" || activeSection === "activity") && (
+        <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+          {/* My Deliveries */}
+          <section className="space-y-4">
+            <div className="flex items-center gap-2.5">
+              <div className="w-8 h-8 rounded-lg bg-sky-500/10 border border-sky-500/20 flex items-center justify-center text-sky-400">
+                <Truck className="w-4 h-4" />
+              </div>
+              <div>
+                <h2 className="text-lg font-semibold text-white">
+                  P2P Deliveries ({myDeliveries.length})
+                </h2>
+                <p className="text-xs text-slate-400">
+                  Campus runner requests and live handover chats
+                </p>
+              </div>
+            </div>
+
+            {myDeliveries.length === 0 ? (
+              <div className="bg-[#0d121c] border border-dashed border-white/[0.1] rounded-2xl p-8 text-center text-xs text-slate-400">
+                No delivery runs requested or accepted yet.
+              </div>
+            ) : (
+              <div className="space-y-3">
+                {myDeliveries.map((del) => {
+                  const isRequester = del.requester_id === profile.id;
+                  const isMatched =
+                    del.status === "accepted" || del.status === "delivered";
+                  return (
+                    <div
+                      key={del.id}
+                      className="bg-[#0d121c] border border-white/[0.08] rounded-2xl p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3"
+                    >
+                      <div>
+                        <div className="flex items-center gap-2">
+                          <span className="text-[10px] font-medium px-2 py-0.5 rounded-full bg-sky-500/10 text-sky-300 border border-sky-500/20">
+                            {isRequester ? "Requester" : "Runner"}
+                          </span>
+                          <span className="font-semibold text-white text-sm">
+                            {del.item_title}
+                          </span>
+                        </div>
+                        <p className="text-xs text-slate-400 mt-1.5">
+                          {del.pickup_location} → {del.drop_location} ·{" "}
+                          <span className="text-emerald-400 font-medium">
+                            {del.reward}
+                          </span>
+                        </p>
+                        {del.runner_name && (
+                          <p className="text-[11px] text-slate-500 mt-0.5">
+                            Runner: {del.runner_name} · Requester:{" "}
+                            {del.requester_name}
+                          </p>
+                        )}
+                      </div>
+
+                      <div className="flex items-center gap-2 shrink-0">
+                        {isMatched && (
+                          <button
+                            onClick={() =>
+                              setActiveThread({
+                                type: "delivery",
+                                id: del.id,
+                                title: del.item_title,
+                              })
+                            }
+                            className="px-3 py-2 bg-white/[0.04] hover:bg-white/[0.08] border border-white/[0.08] text-emerald-400 text-xs font-medium rounded-xl flex items-center gap-1.5 transition-colors cursor-pointer"
+                          >
+                            <MessageSquare className="w-3.5 h-3.5" />
+                            Chat &amp; Contact
+                          </button>
+                        )}
+
+                        {del.status === "accepted" ? (
+                          <button
+                            onClick={() => handleMarkDelivered(del)}
+                            disabled={busyId === del.id}
+                            className="px-3.5 py-2 bg-gradient-to-r from-emerald-500 to-teal-500 text-slate-950 font-semibold text-xs rounded-xl cursor-pointer"
+                          >
+                            Mark Delivered
+                          </button>
+                        ) : (
+                          <span
+                            className={`text-[11px] font-medium capitalize px-2.5 py-1 rounded-full ${
+                              del.status === "delivered"
+                                ? "bg-emerald-500/15 text-emerald-400"
+                                : "bg-white/[0.05] text-slate-400"
+                            }`}
+                          >
+                            {del.status}
+                          </span>
+                        )}
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+            )}
+          </section>
+
+          {/* My Assignment & Skill Barter Tasks */}
+          <section className="space-y-4">
+            <div className="flex items-center gap-2.5">
+              <div className="w-8 h-8 rounded-lg bg-indigo-500/10 border border-indigo-500/20 flex items-center justify-center text-indigo-400">
+                <BookOpen className="w-4 h-4" />
+              </div>
+              <div>
+                <h2 className="text-lg font-semibold text-white">
+                  Skill Barters ({myTasks.length})
+                </h2>
+                <p className="text-xs text-slate-400">
+                  Peer tutoring, lab help, and project swaps
+                </p>
+              </div>
+            </div>
+
+            {myTasks.length === 0 ? (
+              <div className="bg-[#0d121c] border border-dashed border-white/[0.1] rounded-2xl p-8 text-center text-xs text-slate-400">
+                No assignment or skill barter tasks posted or accepted yet.
+              </div>
+            ) : (
+              <div className="space-y-3">
+                {myTasks.map((task) => {
+                  const isPoster = task.poster_id === profile.id;
+                  const isMatched =
+                    task.status === "matched" || task.status === "completed";
+                  return (
+                    <div
+                      key={task.id}
+                      className="bg-[#0d121c] border border-white/[0.08] rounded-2xl p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3"
+                    >
+                      <div>
+                        <div className="flex items-center gap-2">
+                          <span className="text-[10px] font-medium px-2 py-0.5 rounded-full bg-indigo-500/10 text-indigo-300 border border-indigo-500/20">
+                            {isPoster ? "Poster" : "Helper"}
+                          </span>
+                          <span className="font-semibold text-white text-sm">
+                            {task.title}
+                          </span>
+                        </div>
+                        <p className="text-xs text-emerald-400 mt-1.5">
+                          {task.offer_type}: {task.offer_detail}
+                        </p>
+                        {task.accepted_by_name && (
+                          <p className="text-[11px] text-slate-500 mt-0.5">
+                            Matched with:{" "}
+                            {isPoster
+                              ? task.accepted_by_name
+                              : task.poster_name}
+                          </p>
+                        )}
+                      </div>
+
+                      <div className="flex items-center gap-2 shrink-0">
+                        {isMatched && (
+                          <button
+                            onClick={() =>
+                              setActiveThread({
+                                type: "barter",
+                                id: task.id,
+                                title: task.title,
+                              })
+                            }
+                            className="px-3 py-2 bg-white/[0.04] hover:bg-white/[0.08] border border-white/[0.08] text-emerald-400 text-xs font-medium rounded-xl flex items-center gap-1.5 transition-colors cursor-pointer"
+                          >
+                            <MessageSquare className="w-3.5 h-3.5" />
+                            Chat &amp; Contact
+                          </button>
+                        )}
+
+                        {task.status === "matched" ? (
+                          <button
+                            onClick={() => handleMarkTaskCompleted(task)}
+                            disabled={busyId === task.id}
+                            className="px-3.5 py-2 bg-gradient-to-r from-emerald-500 to-teal-500 text-slate-950 font-semibold text-xs rounded-xl cursor-pointer"
+                          >
+                            Mark Completed
+                          </button>
+                        ) : (
+                          <span
+                            className={`text-[11px] font-medium capitalize px-2.5 py-1 rounded-full ${
+                              task.status === "completed"
+                                ? "bg-emerald-500/15 text-emerald-400"
+                                : "bg-white/[0.05] text-slate-400"
+                            }`}
+                          >
+                            {task.status}
+                          </span>
+                        )}
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+            )}
+          </section>
+        </div>
+      )}
+
+      {/* Post-Match Handover Chat & Verified Contact Modal */}
+      {activeThread && (
+        <HandoverDrawer
+          isOpen={true}
+          onClose={() => setActiveThread(null)}
+          threadType={activeThread.type}
+          referenceId={activeThread.id}
+          taskTitle={activeThread.title}
+          currentUser={profile}
+        />
+      )}
     </div>
   );
 }
