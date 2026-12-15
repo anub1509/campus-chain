@@ -22,12 +22,19 @@ interface AiListingPayload {
 
 export async function POST(request: Request) {
   try {
-    const body = (await request.json()) as { note?: string };
-    const note = body.note?.trim();
+    const body = (await request.json()) as {
+      note?: string;
+      imageBase64?: string;
+      mimeType?: string;
+    };
 
-    if (!note || note.length < 4) {
+    const note = body.note?.trim() ?? "";
+    const imageBase64 = body.imageBase64?.trim() ?? "";
+    const mimeType = body.mimeType || "image/jpeg";
+
+    if (!imageBase64 && note.length < 4) {
       return NextResponse.json(
-        { error: "Enter a short item note first (at least 4 characters)." },
+        { error: "Upload a product photo or enter at least 4 characters in the note." },
         { status: 400 }
       );
     }
@@ -41,16 +48,26 @@ export async function POST(request: Request) {
     }
 
     const prompt = `You are a campus marketplace assistant for DTU (Delhi Technological University) students in India.
-Convert this rough student item note into a clean listing JSON object.
-Student note: "${note}"
+Analyze the attached product photo${note ? ` and student note ("${note}")` : ""} to create an accurate second-hand listing JSON object.
+If a photo is provided, identify the exact brand/model/book title visible and judge physical wear honestly for the condition field.
 
 Return ONLY valid JSON with these exact keys:
 - "name": concise product title (max 50 chars)
 - "category": one of ${JSON.stringify(VALID_CATEGORIES)}
 - "condition": one of ${JSON.stringify(VALID_CONDITIONS)}
-- "priceInr": realistic second-hand student resale price in Indian Rupees (integer between 50 and 50000)
+- "priceInr": realistic second-hand DTU student resale price in Indian Rupees (integer between 50 and 50000)
 - "priceAlgo": approximate equivalent in ALGO assuming 1 ALGO = 30 INR (integer, minimum 2)
-- "description": 1-2 crisp, helpful sentences for a college buyer (max 160 chars)`;
+- "description": 1-2 crisp, helpful sentences describing the item and visible condition for a college buyer (max 160 chars)`;
+
+    const parts: Array<Record<string, unknown>> = [{ text: prompt }];
+    if (imageBase64) {
+      parts.push({
+        inline_data: {
+          mime_type: mimeType,
+          data: imageBase64,
+        },
+      });
+    }
 
     const response = await fetch(
       "https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash-lite:generateContent",
@@ -61,7 +78,7 @@ Return ONLY valid JSON with these exact keys:
           "x-goog-api-key": apiKey,
         },
         body: JSON.stringify({
-          contents: [{ role: "user", parts: [{ text: prompt }] }],
+          contents: [{ role: "user", parts }],
           generationConfig: {
             responseMimeType: "application/json",
           },
@@ -104,14 +121,14 @@ Return ONLY valid JSON with these exact keys:
     );
 
     return NextResponse.json({
-      name: (parsed.name || note).slice(0, 60),
+      name: (parsed.name || note || "Campus Item").slice(0, 60),
       category,
       condition,
       priceInr,
       price: `${priceAlgo} ALGO`,
       description:
         parsed.description?.slice(0, 180) ||
-        "Verified DTU student listing ready for campus pickup.",
+        "Available for verified campus pickup.",
     });
   } catch (err) {
     const message =

@@ -7,51 +7,71 @@ export type ItemCategory =
 
 export type ItemCondition = "Mint" | "Good" | "Fair";
 
+export interface StudentProfile {
+  id: string;
+  email: string;
+  full_name: string;
+  roll_number: string;
+  branch: string;
+  hostel_or_area: string;
+  skills: string[];
+  is_dtu_verified: boolean;
+  is_runner: boolean;
+}
+
 export interface MarketplaceItem {
-  id: number;
+  id: string;
+  seller_id: string;
+  seller_name: string;
+  is_dtu_verified: boolean;
   name: string;
   price: string;
-  priceInr: number;
+  price_inr: number;
   condition: ItemCondition;
   category: ItemCategory;
   description: string;
+  status: string;
+  created_at?: string;
+  image_url?: string;
 }
 
-export const INITIAL_ITEMS: MarketplaceItem[] = [
-  {
-    id: 1,
-    name: "Used Aerodynamics Textbook",
-    price: "15 ALGO",
-    priceInr: 450,
-    condition: "Good",
-    category: "Textbooks",
-    description: "Clean pages with minimal pencil highlights, ideal for 2nd/3rd year Mech & AE.",
-  },
-  {
-    id: 2,
-    name: "Defianz Custom CAD Mouse",
-    price: "25 ALGO",
-    priceInr: 750,
-    condition: "Mint",
-    category: "Electronics",
-    description: "High-DPI ergonomic mouse tuned for SolidWorks and AutoCAD assemblies.",
-  },
-  {
-    id: 3,
-    name: "Engineering Graphics Drafter",
-    price: "10 ALGO",
-    priceInr: 300,
-    condition: "Fair",
-    category: "Engineering Gear",
-    description: "Complete mini-drafter with clamp and carry cover, used for two semesters.",
-  },
-  {
-    id: 4,
-    name: "Node.js Crash Course Notes",
-    price: "5 ALGO",
-    priceInr: 150,
-    condition: "Mint",
-    category: "Notes",
-    description: "Spiral-bound backend notes covering Express, REST APIs, and JWT auth.",
-  },
-]
+export interface DeliveryRequest {
+  id: string;
+  requester_id: string;
+  requester_name: string;
+  runner_id: string | null;
+  runner_name: string | null;
+  item_title: string;
+  pickup_location: string;
+  drop_location: string;
+  reward: string;
+  status: "open" | "accepted" | "delivered";
+  created_at: string;
+}
+
+export interface BarterTask {
+  id: string;
+  poster_id: string;
+  poster_name: string;
+  accepted_by_id: string | null;
+  accepted_by_name: string | null;
+  title: string;
+  subject_tags: string[];
+  details: string;
+  offer_type: "Skill Barter" | "Paid Bounty";
+  offer_detail: string;
+  deadline: string;
+  status: "open" | "matched" | "completed";
+  created_at: string;
+}
+
+export interface UserNotification {
+  id: string;
+  user_id: string;
+  type: "delivery_ping" | "barter_match" | "task_accepted";
+  title: string;
+  message: string;
+  reference_id: string | null;
+  is_read: boolean;
+  created_at: string;
+}
